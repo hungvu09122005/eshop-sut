@@ -1,0 +1,182 @@
+api_name: EShop Coupon Management API (Demo Spec for HW06)
+base_url: http://localhost:3000
+security_requirements:
+  - SEC-01
+  - SEC-02
+  - SEC-04
+  - SEC-05
+  - SEC-06
+  - SEC-07
+
+features:
+  - code: FR17
+    name: Coupon Management (CRUD)
+    endpoints:
+      - method: GET
+        path: /api/coupons
+        summary: Lấy danh sách toàn bộ mã giảm giá (Admin)
+        auth: bearer_jwt
+        roles:
+          - admin
+        idor_sensitive: false
+        success_status: 200
+        parameters: []
+        body_schema: []
+        response_schema:
+          required_fields:
+            - id
+            - code
+            - type
+            - discount_value
+            - min_order_amount
+            - expired_at
+            - max_uses_per_user
+
+      - method: POST
+        path: /api/admin/coupons
+        summary: Tạo mã giảm giá mới (Admin)
+        auth: bearer_jwt
+        roles:
+          - admin
+        idor_sensitive: false
+        conflict_field: code
+        success_status: 201
+        parameters: []
+        body_schema:
+          - name: code
+            type: string
+            required: true
+            minLength: 3
+            maxLength: 32
+            example: TET2025_DEMO
+          - name: type
+            type: string
+            required: true
+            enum:
+              - percent
+              - fixed
+            example: percent
+          - name: discount_value
+            type: number
+            required: true
+            min: 1
+            max: 100
+            example: 15
+          - name: min_order_amount
+            type: integer
+            required: false
+            min: 0
+            example: 200000
+          - name: expired_at
+            type: string
+            format: date
+            required: true
+            example: "2027-12-31"
+          - name: max_uses_per_user
+            type: integer
+            required: false
+            min: 1
+            max: 100
+            example: 1
+        response_schema:
+          required_fields:
+            - id
+            - message
+
+      - method: DELETE
+        path: /api/admin/coupons/:id
+        summary: Xóa mã giảm giá theo ID (Admin)
+        auth: bearer_jwt
+        roles:
+          - admin
+        idor_sensitive: false
+        not_found_applicable: true
+        success_status: 200
+        parameters:
+          - name: id
+            location: path
+            type: integer
+            required: true
+            min: 1
+            example: 1
+        body_schema: []
+        response_schema:
+          required_fields:
+            - message
+
+    business_rules:
+      - id: BR-17-01
+        endpoint: POST /api/admin/coupons
+        description: Khi type='percent', discount_value phải nằm trong [1, 100]; vượt quá 100% bị từ chối.
+        priority: Critical
+        expected_status: 400
+        test_data:
+          code: OVER100_PCT
+          type: percent
+          discount_value: 150
+          min_order_amount: 100000
+          expired_at: "2027-12-31"
+          max_uses_per_user: 1
+        expected_result: Trả về 400 Bad Request, từ chối tỷ lệ giảm vượt 100%.
+
+      - id: BR-17-02
+        endpoint: POST /api/admin/coupons
+        description: Không cho phép tạo coupon với ngày hết hạn trong quá khứ.
+        priority: High
+        expected_status: 400
+        test_data:
+          code: PAST_DATE_DEMO
+          type: fixed
+          discount_value: 50000
+          min_order_amount: 200000
+          expired_at: "2020-01-01"
+          max_uses_per_user: 1
+        expected_result: Trả về 400 Bad Request, không lưu mã giảm giá đã quá hạn vào database.
+
+      - id: BR-17-03
+        endpoint: POST /api/admin/coupons
+        description: Hỗ trợ tạo mã giảm giá loại 'fixed' hợp lệ với số tiền cố định.
+        priority: Critical
+        expected_status: 201
+        test_data:
+          code: FIXED50K_DEMO
+          type: fixed
+          discount_value: 50000
+          min_order_amount: 300000
+          expired_at: "2027-12-31"
+          max_uses_per_user: 3
+        expected_result: Trả về 201 Created, mã coupon được lưu với type='fixed' và discount_value=50000.
+
+    state_machine:
+      states:
+        - non_existent
+        - active
+        - deleted
+      transitions:
+        - from: non_existent
+          to: active
+          endpoint: POST /api/admin/coupons
+          valid: true
+          expected_status: 201
+          test_data:
+            code: LIFECYCLE_CPN
+            type: percent
+            discount_value: 20
+            min_order_amount: 100000
+            expired_at: "2027-12-31"
+            max_uses_per_user: 1
+          expected_result: Coupon chuyển từ non_existent sang active và xuất hiện trong GET /api/coupons.
+        - from: active
+          to: deleted
+          endpoint: DELETE /api/admin/coupons/:id
+          valid: true
+          expected_status: 200
+          test_data: "Path: id={{createdCouponId}} (trạng thái hiện tại: active)\nHeaders: Authorization: Bearer {{adminToken}}, X-Student-Id: {{studentId}}"
+          expected_result: Coupon bị xóa (trạng thái deleted) và không còn tồn tại khi truy vấn danh sách.
+        - from: deleted
+          to: active
+          endpoint: DELETE /api/admin/coupons/:id
+          valid: false
+          expected_status: 404
+          test_data: "Path: id={{deletedCouponId}} (trạng thái hiện tại: deleted)\nHeaders: Authorization: Bearer {{adminToken}}, X-Student-Id: {{studentId}}"
+          expected_result: Không thể thao tác lại trên coupon đã xóa; trả về 404 Not Found.

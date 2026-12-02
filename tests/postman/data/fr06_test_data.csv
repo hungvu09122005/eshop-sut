@@ -1,0 +1,18 @@
+tc_ref,scenario_type,endpoint_type,product_id,cart_qty,auth_mode,expected_status,expected_price_type,notes
+FR06-TC-001,Positive,product_detail,1,,none,200,number,Valid odd boundary product id=1
+FR06-TC-002,Positive,product_detail,2,,none,200,number,Valid even product id=2 (checks price number type)
+FR06-TC-003,Positive,product_detail,5,,none,200,number,Valid max seeded product id=5
+FR06-TC-010,Boundary,product_detail,0,,none,400,,Lower invalid boundary id=0
+FR06-TC-011,Boundary,product_detail,-1,,none,400,,Negative boundary id=-1
+FR06-TC-012,Boundary,product_detail,6,,none,404,,Just above max seeded id=6
+FR06-TC-013,Negative,product_detail,999999,,none,404,,Non-existent large id
+FR06-TC-015,Negative,product_detail,1.5,,none,400,,Float product id
+FR06-TC-016,Negative,product_detail,abc,,none,400,,Alphabetic string id
+FR06-TC-026,Security,product_detail,1%20OR%201%3D1,,none,400,,SQLi boolean payload in path
+FR06-TC-033,Boundary,add_to_cart,1,1,user,200,,Valid min cart quantity=1
+FR06-TC-034,Positive,add_to_cart,1,5,user,200,,Valid cart quantity=5
+FR06-TC-036,Boundary,add_to_cart,1,0,user,400,,Invalid cart quantity=0
+FR06-TC-037,Boundary,add_to_cart,1,-1,user,400,,Invalid negative cart quantity=-1
+FR06-TC-038,Negative,add_to_cart,1,1.5,user,400,,Invalid float cart quantity=1.5
+FR06-TC-039,Negative,add_to_cart,1,abc,user,400,,Invalid string cart quantity=abc
+FR06-TC-042,Security,add_to_cart,1,1,none,401,,Missing auth token on add to cart

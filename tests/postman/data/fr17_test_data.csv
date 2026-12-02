@@ -1,0 +1,20 @@
+tc_ref,scenario_type,operation,auth_mode,code,type,discount_value,min_order_amount,expired_at,max_uses_per_user,expected_status,notes
+FR17-TC-001,Positive,list,admin,,,,,,,200,Admin reads coupon list
+FR17-TC-032,Security,list,none,,,,,,,401,Missing JWT on GET /api/coupons
+FR17-TC-035,Security,list,user,,,,,,,403,Normal user blocked from GET /api/coupons
+FR17-TC-004,Positive,create,admin,DD_PCT15,percent,15,200000,2099-12-31,1,200,Valid percent coupon
+FR17-TC-005,Positive,create,admin,DD_FIX50K,fixed,50000,300000,2099-12-31,3,200,Valid fixed coupon
+FR17-TC-007,Boundary,create,admin,DD_VAL1,percent,1,0,2099-12-31,1,200,Min valid discount_value=1
+FR17-TC-008,Boundary,create,admin,DD_VAL0,percent,0,100000,2099-12-31,1,400,Invalid zero discount_value=0
+FR17-TC-009,Boundary,create,admin,DD_NEG50,fixed,-50,100000,2099-12-31,1,400,Invalid negative discount_value=-50
+FR17-TC-011,Boundary,create,admin,DD_MIN0,fixed,10000,0,2099-12-31,1,200,Min valid min_order_amount=0
+FR17-TC-012,Boundary,create,admin,DD_MINNEG,fixed,10000,-1,2099-12-31,1,400,Invalid negative min_order_amount=-1
+FR17-TC-014,Boundary,create,admin,DD_USE0,fixed,10000,0,2099-12-31,0,400,Invalid zero max_uses_per_user=0
+FR17-TC-015,Boundary,create,admin,DD_USENEG,fixed,10000,0,2099-12-31,-1,400,Invalid negative max_uses_per_user=-1
+FR17-TC-016,Negative,create,admin,,fixed,10000,0,2099-12-31,1,400,Empty code rejected
+FR17-TC-017,Negative,create,admin,DD_TYPE,cashback,10,0,2099-12-31,1,400,Invalid coupon type
+FR17-TC-021,Negative,create,admin,DD_PAST,percent,10,0,2020-01-01,1,400,Past expiration date
+FR17-TC-025,Negative,create,admin,SAVE10,percent,20,100000,2099-12-31,1,409,Duplicate seeded coupon code
+FR17-TC-036,Security,create,user,DD_HACK,percent,99,0,2099-12-31,10,403,Normal user blocked from creating coupon
+FR17-TC-029,Negative,delete,admin,999999,,,,,,404,Delete non-existent coupon id
+FR17-TC-037,Security,delete,user,1,,,,,,403,Normal user blocked from deleting coupon

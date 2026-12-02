@@ -1,0 +1,15 @@
+tc_ref,scenario_type,action,auth_mode,order_ref,expected_status,notes
+FR11-TC-001,Positive,my_orders,user_empty,,200,Empty order history returns []
+FR11-TC-002,Positive,my_orders,user_a,,200,User with orders returns non-empty array
+FR11-TC-012,Security,my_orders,none,,401,Missing Authorization header
+FR11-TC-015,Security,my_orders,forged,,403,Forged JWT signature
+FR11-EXT-001,Security,my_orders,alg_none,,403,JWT alg=none tampering attempt
+FR11-TC-018,Security,order_detail,none,user_a_pending,401,Unauthenticated access to order detail (SEC-02)
+FR11-TC-022,Security,order_detail,user_b,user_a_pending,403,IDOR User B accessing User A order
+FR11-TC-035,Negative,order_detail,user_a,999999,404,Non-existent order id=999999
+FR11-TC-028,Positive,cancel_order,user_a,user_a_pending,200,Cancel pending order
+FR11-TC-029,Positive,cancel_order,user_a,user_a_confirmed,200,Cancel confirmed order
+FR11-TC-030,Negative,cancel_order,user_a,user_a_shipping,400,Disallow user cancel on shipping order
+FR11-TC-031,Negative,cancel_order,user_a,user_a_delivered,400,Disallow cancel on delivered terminal state
+FR11-TC-024,Security,cancel_order,user_b,user_a_pending,404,Cross-user cancel attempt rejected
+FR11-TC-025,Security,admin_orders,user_a,,403,RBAC check on /api/admin/orders for normal user

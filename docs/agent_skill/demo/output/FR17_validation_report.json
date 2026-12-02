@@ -1,0 +1,41 @@
+{
+  "input_file": "docs/agent_skill/demo/output/FR17_generated_by_skill.xlsx",
+  "status": "PASSED",
+  "total_test_cases": 60,
+  "error_count": 0,
+  "warning_count": 0,
+  "errors": [],
+  "warnings": [],
+  "summary": {
+    "features": {
+      "FR17": 60
+    },
+    "priorities": {
+      "Critical": 14,
+      "Low": 3,
+      "High": 36,
+      "Medium": 7
+    },
+    "techniques": {
+      "Positive Testing": 3,
+      "Schema Validation": 4,
+      "Security Testing": 16,
+      "Error Handling Testing": 11,
+      "Equivalence Partitioning": 10,
+      "Boundary Value Analysis": 18,
+      "Negative Testing": 25,
+      "Decision Table Testing": 4,
+      "State Transition Testing": 3
+    },
+    "expected_statuses": {
+      "200": 4,
+      "401": 6,
+      "403": 3,
+      "404": 9,
+      "405": 3,
+      "201": 15,
+      "400": 29,
+      "409": 1
+    }
+  }
+}

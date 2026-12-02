@@ -1,0 +1,126 @@
+name: EShop HW06 API Testing (Newman)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Suite to run (smoke = 73 passing CI gate TCs, full = all 144 audited TCs)'
+        required: false
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - full
+
+jobs:
+  api-tests:
+    name: Run Newman API Test Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: 3. Install Backend & Newman Dependencies
+        run: |
+          cd backend && npm ci
+          npm install -g newman newman-reporter-htmlextra
+
+      - name: 4. Validate Required GitHub Secrets
+        env:
+          STUDENT_ID: ${{ secrets.STUDENT_ID }}
+          ADMIN_EMAIL: ${{ secrets.ESHOP_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD }}
+          USER_EMAIL: ${{ secrets.ESHOP_USER_EMAIL }}
+          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD }}
+        run: |
+          for var in STUDENT_ID ADMIN_EMAIL ADMIN_PASSWORD USER_EMAIL USER_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required GitHub Secret for $var. Configure STUDENT_ID, ESHOP_ADMIN_EMAIL, ESHOP_ADMIN_PASSWORD, ESHOP_USER_EMAIL, ESHOP_USER_PASSWORD in Repository Secrets."
+              exit 1
+            fi
+          done
+          echo "All required GitHub Secrets are configured."
+
+      - name: 5. Start EShop SUT Backend
+        run: |
+          cd backend
+          nohup node server.js > /tmp/eshop-backend.log 2>&1 &
+          echo $! > /tmp/eshop-backend.pid
+
+      - name: 6. Wait for Application Healthy State
+        run: |
+          echo "Waiting for EShop Backend on http://localhost:3000/api/products..."
+          for i in $(seq 1 30); do
+            CTYPE=$(curl -s -o /tmp/health_body.json -w '%{content_type}' http://localhost:3000/api/products || true)
+            if [[ "$CTYPE" == *"application/json"* ]]; then
+              echo "EShop Backend is healthy (attempt $i)."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::EShop Backend failed to become healthy within 30 seconds."
+          cat /tmp/eshop-backend.log || true
+          exit 1
+
+      - name: 7. Execute Newman & Generate HTML/JSON Reports
+        env:
+          SUITE_MODE: ${{ github.event.inputs.suite || 'smoke' }}
+          STUDENT_ID: ${{ secrets.STUDENT_ID }}
+          ADMIN_EMAIL: ${{ secrets.ESHOP_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD }}
+          USER_EMAIL: ${{ secrets.ESHOP_USER_EMAIL }}
+          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD }}
+        run: |
+          mkdir -p reports/ci
+          if [ "$SUITE_MODE" = "full" ]; then
+            COLLECTION="tests/postman/collections/EShop-HW06.postman_collection.json"
+          else
+            COLLECTION="tests/postman/collections/EShop-HW06-CI-Smoke.postman_collection.json"
+          fi
+          echo "Executing Newman collection: $COLLECTION"
+          newman run "$COLLECTION" \
+            -e tests/postman/environments/EShop-HW06.postman_environment.json \
+            --env-var "baseUrl=http://localhost:3000" \
+            --env-var "studentId=$STUDENT_ID" \
+            --env-var "adminEmail=$ADMIN_EMAIL" \
+            --env-var "adminPassword=$ADMIN_PASSWORD" \
+            --env-var "userEmail=$USER_EMAIL" \
+            --env-var "userPassword=$USER_PASSWORD" \
+            -r cli,htmlextra,json \
+            --reporter-htmlextra-export reports/ci/api_test_report.html \
+            --reporter-json-export reports/ci/api_test_results.json
+
+      - name: 8. Print Backend Logs on Failure
+        if: failure()
+        run: |
+          echo "=== EShop Backend Log Tail ==="
+          tail -n 50 /tmp/eshop-backend.log || true
+
+      - name: 9. Stop EShop SUT Backend
+        if: always()
+        run: |
+          if [ -f /tmp/eshop-backend.pid ]; then
+            kill "$(cat /tmp/eshop-backend.pid)" 2>/dev/null || true
+          fi
+
+      - name: 10. Upload Newman Reports as Workflow Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-api-test-reports-${{ github.run_number }}
+          path: reports/ci/
+          retention-days: 14
+          if-no-files-found: warn
