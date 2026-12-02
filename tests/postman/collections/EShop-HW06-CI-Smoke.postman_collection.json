@@ -692,7 +692,7 @@
                       "pm.test(\"[FR06-TC-001] Valid product detail schema & values (id=1)\", function () {",
                       "    const d = pm.response.json();",
                       "    pm.expect(d.id).to.eql(1);",
-                      "    pm.expect(d.name).to.eql(\"iPhone 15 Pro Max [CI_DEMO_FAIL]\");",
+                      "    pm.expect(d.name).to.eql(\"iPhone 15 Pro Max\");",
                       "    pm.expect(d.price).to.be.a(\"number\").and.above(0);",
                       "    pm.expect(d.category_id).to.eql(1);",
                       "});"
