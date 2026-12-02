@@ -38,21 +38,37 @@ jobs:
           cd backend && npm ci
           npm install -g newman newman-reporter-htmlextra
 
-      - name: 4. Validate Required GitHub Secrets
+      - name: 4. Validate Required GitHub Secrets & Runtime Config
         env:
-          STUDENT_ID: ${{ secrets.STUDENT_ID }}
-          ADMIN_EMAIL: ${{ secrets.ESHOP_ADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD }}
-          USER_EMAIL: ${{ secrets.ESHOP_USER_EMAIL }}
-          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD }}
+          SECRET_STUDENT_ID: ${{ secrets.STUDENT_ID || vars.STUDENT_ID }}
+          ADMIN_EMAIL: ${{ secrets.ESHOP_ADMIN_EMAIL || secrets.ADMIN_EMAIL || vars.ESHOP_ADMIN_EMAIL || 'admin@eshop.com' }}
+          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD || secrets.ADMIN_PASSWORD }}
+          USER_EMAIL: ${{ secrets.ESHOP_USER_EMAIL || secrets.USER_EMAIL || vars.ESHOP_USER_EMAIL || 'test@eshop.com' }}
+          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD || secrets.USER_PASSWORD }}
         run: |
-          for var in STUDENT_ID ADMIN_EMAIL ADMIN_PASSWORD USER_EMAIL USER_PASSWORD; do
-            if [ -z "${!var}" ]; then
-              echo "::error::Missing required GitHub Secret for $var. Configure STUDENT_ID, ESHOP_ADMIN_EMAIL, ESHOP_ADMIN_PASSWORD, ESHOP_USER_EMAIL, ESHOP_USER_PASSWORD in Repository Secrets."
-              exit 1
-            fi
-          done
-          echo "All required GitHub Secrets are configured."
+          STUDENT_ID="$SECRET_STUDENT_ID"
+          if [ -z "$STUDENT_ID" ]; then
+            STUDENT_ID=$(node -e 'const e=require("./tests/postman/environments/EShop-HW06.postman_environment.json"); const v=e.values.find(x=>x.key==="studentId"); process.stdout.write((v&&v.value)||"");')
+          fi
+
+          MISSING=()
+          [ -z "$STUDENT_ID" ] && MISSING+=("STUDENT_ID")
+          [ -z "$ADMIN_EMAIL" ] && MISSING+=("ESHOP_ADMIN_EMAIL")
+          [ -z "$ADMIN_PASSWORD" ] && MISSING+=("ESHOP_ADMIN_PASSWORD (or ADMIN_PASSWORD)")
+          [ -z "$USER_EMAIL" ] && MISSING+=("ESHOP_USER_EMAIL")
+          [ -z "$USER_PASSWORD" ] && MISSING+=("ESHOP_USER_PASSWORD (or USER_PASSWORD)")
+
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "::error::Missing required GitHub Repository Secrets: ${MISSING[*]}. Go to Settings -> Secrets and variables -> Actions -> Repository secrets and configure them."
+            exit 1
+          fi
+
+          {
+            echo "RESOLVED_STUDENT_ID=$STUDENT_ID"
+            echo "RESOLVED_ADMIN_EMAIL=$ADMIN_EMAIL"
+            echo "RESOLVED_USER_EMAIL=$USER_EMAIL"
+          } >> "$GITHUB_ENV"
+          echo "All required GitHub Secrets and runtime config are ready."
 
       - name: 5. Start EShop SUT Backend
         run: |
@@ -78,11 +94,11 @@ jobs:
       - name: 7. Execute Newman & Generate HTML/JSON Reports
         env:
           SUITE_MODE: ${{ github.event.inputs.suite || 'smoke' }}
-          STUDENT_ID: ${{ secrets.STUDENT_ID }}
-          ADMIN_EMAIL: ${{ secrets.ESHOP_ADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD }}
-          USER_EMAIL: ${{ secrets.ESHOP_USER_EMAIL }}
-          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD }}
+          STUDENT_ID: ${{ env.RESOLVED_STUDENT_ID }}
+          ADMIN_EMAIL: ${{ env.RESOLVED_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ESHOP_ADMIN_PASSWORD || secrets.ADMIN_PASSWORD }}
+          USER_EMAIL: ${{ env.RESOLVED_USER_EMAIL }}
+          USER_PASSWORD: ${{ secrets.ESHOP_USER_PASSWORD || secrets.USER_PASSWORD }}
         run: |
           mkdir -p reports/ci
           if [ "$SUITE_MODE" = "full" ]; then
